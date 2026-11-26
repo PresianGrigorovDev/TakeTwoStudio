@@ -97,7 +97,7 @@
                         // Some posts fit a more specific landing page than their category's default CTA.
                         $postSlugCtaOverrides = [
                             'uchilishtno-izprashtane-zasnemane-varna' => [
-                                'url' => url('/graduation'),
+                                'url' => url('/proms'),
                                 'heading' => 'Предстои изпращане на випуска?',
                                 'text' => 'Вижте нашите пред-бални фотосесии и пакети за изпращане на абитуриенти.',
                                 'label' => 'Към пред-балните фотосесии',

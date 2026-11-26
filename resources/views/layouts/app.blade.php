@@ -18,7 +18,10 @@
         // url()->current() is safe: URL::forceRootUrl() (AppServiceProvider) and the
         // root .htaccess guarantee it never carries a /public or /index.php base path.
         // Paginated listings (?page=2+) are self-canonical so Google indexes each page.
-        $canonicalUrl = request()->integer('page') > 1 ? url()->full() : url()->current();
+        // The homepage canonical includes a trailing slash to match sitemap.xml (https://domain.com/).
+        $canonicalUrl = request()->integer('page') > 1
+            ? url()->full()
+            : (request()->is('/') ? rtrim(url('/'), '/').'/' : url()->current());
     @endphp
     <link rel="canonical" href="{{ $canonicalUrl }}">
 
@@ -177,7 +180,7 @@
                         © {{ date('Y') }} Take Two Studio 1603. Всички права запазени.
                         @auth
                             @if(auth()->user()->isAdmin())
-                                &bull; <a href="{{ url('/admin') }}" class="footer-link">Админ Панел</a>
+                                &bull; <a href="{{ url('/admin') }}" class="footer-link" rel="nofollow">Админ Панел</a>
                             @endif
                         @endauth
                     </p>
