@@ -131,7 +131,7 @@ class BookingController extends Controller
         try {
             Mail::to(config('mail.admin_email'))->send(new \App\Mail\NewBookingNotification($booking));
         } catch (\Exception $e) {
-            Log::error("Failed to send booking email: " . $e->getMessage());
+            Log::error("Failed to send booking email: " . $e->getMessage(), ['booking_id' => $booking->getKey()]);
         }
 
         return back()->with('success', 'Вашата заявка за резервация е приета! Ще се свържем с вас за потвърждение.');

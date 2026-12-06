@@ -64,6 +64,7 @@
                 @php
                     $weddingText = \App\Support\PageText::for('weddings');
                     $weddingMin = $service?->packages?->min('price_eur');
+                    $featuredStory = $weddingGalleries->first(fn ($gallery) => filled($gallery->slug));
                     $weddingVenues = $weddingGalleries->pluck('venue')->filter()->unique()->take(4)->implode(', ');
                     $weddingCapsuleDefault = 'Take Two Studio 1603 е сватбен фотограф и видеооператор във Варна: един екип за снимки и 4K сватбен филм, дрон кадри при подходящо време и доставка в онлайн галерия.'
                         . ($weddingMin ? ' Пакетите започват от ' . number_format($weddingMin, 0) . ' €, а комбинациите се изчисляват в калкулатора по-долу.' : ' Цените и комбинациите се изчисляват в калкулатора по-долу.')
@@ -74,7 +75,12 @@
                 <p class="lead answer-capsule text-center">{{ $weddingText->get('intro', 'capsule', $weddingCapsuleDefault) }}</p>
                 <p class="text-center small text-muted mb-0">
                     <a href="{{ url('/ceni#svatbi') }}">Всички сватбени цени</a> &bull;
-                    <a href="#portfolio">Реални сватби, които сме заснели</a> &bull;
+                    @if($featuredStory)
+                        <a href="{{ $featuredStory->url }}">Вижте цяла сватба · {{ $featuredStory->title }}</a>
+                    @else
+                        <a href="#portfolio">Реални сватби, които сме заснели</a>
+                    @endif
+                    &bull;
                     <a href="#calculator">Сватбен калкулатор</a>
                 </p>
             </div>
@@ -611,6 +617,7 @@
                             <input type="hidden" id="hiddenDetails" name="details">
                             <input type="hidden" name="orderType" value="Wedding">
 
+                            @include('partials.share-estimate')
                             @include('partials.promo-code-input')
 
                             <div class="mt-4">
@@ -658,6 +665,7 @@
 @push('scripts')
     <script src="{{ \App\Support\Assets::versioned('vendor/glightbox/glightbox.min.js') }}"></script>
     <script src="{{ \App\Support\Assets::versioned('js/calculators/wedding.js') }}"></script>
+    <script src="{{ \App\Support\Assets::versioned('js/calculators/share-estimate.js') }}"></script>
     <script>
         const lightbox = GLightbox({
             selector: '.glightbox'

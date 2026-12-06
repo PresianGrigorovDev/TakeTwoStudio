@@ -111,8 +111,8 @@ function calculatePromTotal() {
 let priceInterval = null;
 
 function animateValue(id, start, end, duration) {
-    if (start === end) return;
     if (priceInterval) clearInterval(priceInterval);
+    if (start === end) return;
 
     const range = end - start;
     const minTimer = 10;
