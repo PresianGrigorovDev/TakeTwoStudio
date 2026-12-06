@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Mail;
  */
 class SendTestInquiryMail extends Command
 {
-    protected $signature = 'mail:test-inquiry {--keep : Keep the test inquiry row instead of deleting it afterwards}';
+    protected $signature = 'mail:test-inquiry {--check : Check SMTP configuration and login without creating an inquiry or sending mail} {--keep : Keep the test inquiry row instead of deleting it afterwards}';
 
     protected $description = 'Send the admin "new inquiry" notification with a test inquiry to verify mail delivery';
 
@@ -22,10 +22,28 @@ class SendTestInquiryMail extends Command
     {
         $to = config('mail.admin_email');
 
-        if (empty($to)) {
-            $this->error('config("mail.admin_email") is empty - set MAIL_ADMIN_EMAIL in .env.');
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            $this->error('config("mail.admin_email") is invalid - set ADMIN_EMAIL in .env.');
 
             return self::FAILURE;
+        }
+
+        if ($this->option('check')) {
+            $this->line('Active mailer: '.config('mail.default').'; admin recipient: '.$to);
+            $transport = Mail::mailer()->getSymfonyTransport();
+            if (!$transport instanceof \Symfony\Component\Mailer\Transport\Smtp\SmtpTransport) {
+                $this->error('The active mailer is not SMTP.');
+                return self::FAILURE;
+            }
+            try {
+                $transport->start();
+                $transport->stop();
+            } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $error) {
+                $this->error('SMTP connection or login failed (code '.(int) $error->getCode().').');
+                return self::FAILURE;
+            }
+            $this->info('SMTP connection succeeded. No message was sent.');
+            return self::SUCCESS;
         }
 
         $inquiry = Inquiry::create([

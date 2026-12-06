@@ -47,6 +47,11 @@
                             <div>Нед</div>
                         </div>
                         <div class="cal-grid" id="calGrid"></div>
+                        <div id="calError" class="text-center my-3" hidden>
+                            <p role="alert">Не успяхме да заредим свободните дати.</p>
+                            <button type="button" class="btn btn-outline-secondary" id="calRetry">Опитай отново</button>
+                            <a class="ms-2" href="{{ route('pages.contact') }}">Свържи се с нас</a>
+                        </div>
                         <div class="cal-legend">
                             <span><i class="leg-dot available"></i> Свободна</span>
                             <span><i class="leg-dot partial"></i> Частично заета</span>

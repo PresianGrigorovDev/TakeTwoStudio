@@ -1,4 +1,4 @@
-<div id="cookieConsentBanner" class="cookie-banner" style="display: none;">
+<div id="cookieConsentBanner" class="cookie-banner" hidden>
     <div class="cookie-banner-inner">
         <div class="cookie-banner-text">
             <strong>Използваме бисквитки</strong>
@@ -63,6 +63,9 @@
         });
         gtag('js', new Date());
         gtag('config', gaId, { 'anonymize_ip': true });
+        @if(session('calculator_lead'))
+        gtag('event', 'generate_lead', { service_type: @json(session('calculator_lead')), form_name: 'calculator' });
+        @endif
 
         var tag = document.createElement('script');
         tag.async = true;
@@ -80,12 +83,12 @@
         grantAnalyticsConsent();
         @endif
     } else if (!consent) {
-        banner.style.display = 'block';
+        banner.hidden = false;
     }
 
     document.getElementById('cookieAcceptAll').addEventListener('click', function () {
         setConsent('all');
-        banner.style.display = 'none';
+        banner.hidden = true;
         @if(config('services.clarity.project_id'))
         loadClarity();
         @endif
@@ -96,7 +99,7 @@
 
     document.getElementById('cookieRejectOptional').addEventListener('click', function () {
         setConsent('necessary');
-        banner.style.display = 'none';
+        banner.hidden = true;
     });
 })();
 </script>

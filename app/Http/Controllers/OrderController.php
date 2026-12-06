@@ -115,15 +115,21 @@ class OrderController extends Controller
         try {
             Mail::to(config('mail.admin_email'))->send(new \App\Mail\NewOrderNotification($order));
         } catch (\Exception $e) {
-            Log::error("Failed to send order email: " . $e->getMessage());
+            Log::error("Failed to send order email: " . $e->getMessage(), ['order_id' => $order->getKey()]);
         }
 
-        return back()->with('success', 'Вашето запитване е прието успешно! Ще се свържем с вас скоро.');
+        $response = back()->with('success', 'Вашето запитване е прието успешно! Ще се свържем с вас скоро.');
+        if (in_array($orderType, ['Prom', 'Wedding'], true)) {
+            $response->with('calculator_lead', $orderType);
+        }
+
+        return $response;
     }
 
     public function submitContact(Request $request)
     {
         $homeInquiry = $request->input('form') === 'home-inquiry';
+        $commercialInquiry = $request->input('form') === 'commercial-inquiry';
         $rules = [
             'name'        => 'required|string|max:255',
             'phone'       => 'required|string|max:20',
@@ -150,11 +156,19 @@ class OrderController extends Controller
             ];
         }
 
+        $bag = $homeInquiry ? 'homeInquiry' : 'default';
+        if ($commercialInquiry) {
+            $bag = 'commercialInquiry';
+            $rules['promo_code'] = 'nullable|string|max:50';
+        }
+
         try {
-            $validated = $request->validateWithBag($homeInquiry ? 'homeInquiry' : 'default', $rules, $messages);
+            $validated = $request->validateWithBag($bag, $rules, $messages);
         } catch (ValidationException $exception) {
             if ($homeInquiry) {
                 $exception->redirectTo(url('/').'#contact');
+            } elseif ($commercialInquiry) {
+                $exception->redirectTo(url('/commercial').'#contact');
             }
 
             throw $exception;
@@ -162,6 +176,9 @@ class OrderController extends Controller
 
         $orderType = $validated['orderType'] ?? 'Бърза Оферта';
         $message = $validated['message'] ?? null;
+        if ($commercialInquiry && !empty($validated['promo_code'])) {
+            $message = trim($message."\nПромокод за офертата: ".$validated['promo_code']);
+        }
         if (isset($validated['event_period'])) {
             $message = trim('Дата или период: '.$validated['event_period']."\n\n".$message);
         }
@@ -181,11 +198,15 @@ class OrderController extends Controller
         try {
             Mail::to(config('mail.admin_email'))->send(new \App\Mail\NewInquiryNotification($inquiry));
         } catch (\Exception $e) {
-            Log::error("Failed to send contact inquiry email: " . $e->getMessage());
+            Log::error("Failed to send contact inquiry email: " . $e->getMessage(), ['inquiry_id' => $inquiry->getKey()]);
         }
 
         if ($homeInquiry) {
             return redirect(url('/').'#contact')->with('homeInquirySuccess', 'Запитването ви е изпратено. Ще се свържем с вас на посочения телефон.');
+        }
+
+        if ($commercialInquiry) {
+            return redirect(url('/commercial').'#contact')->with('success', 'Получихме запитването за вашия проект.');
         }
 
         return back()->with('success', 'Благодарим ви! Съобщението е изпратено.');

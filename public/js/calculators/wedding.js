@@ -106,7 +106,7 @@ function calculateWeddingTotal() {
     let extrasPrice = 0;
 
     // Select all checked calc inputs
-    const inputs = document.querySelectorAll('#calcForm input:checked');
+    const inputs = document.querySelectorAll('#calcForm input:checked:enabled');
 
     inputs.forEach(input => {
         const price = parseFloat(input.getAttribute('data-price')) || 0;
@@ -187,9 +187,9 @@ function calculateWeddingTotal() {
 let priceInterval = null;
 
 function animateValue(id, start, end, duration) {
-    if (start === end) return;
     // Clear existing interval if any
     if (priceInterval) clearInterval(priceInterval);
+    if (start === end) return;
 
     const range = end - start;
     const minTimer = 10; // 10ms step

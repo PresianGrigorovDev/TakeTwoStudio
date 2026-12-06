@@ -1,7 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'Фотограф за абитуриентски бал Варна 2027 | Take Two Studio')
-@section('meta_description', 'Фото + 4K видео и дрон за целия клас на фиксирана цена на ученик. Канене, изпращане, бал и фотосесии във Варна и региона. Запази дата за бал 2027.')
+@php
+    $promSeason = \App\Support\Seo\PromSeason::year();
+@endphp
+@section('title', 'Фотограф за абитуриентски бал Варна ' . $promSeason . ' | Take Two Studio')
+@section('meta_description', 'Фото + 4K видео и дрон за целия клас на фиксирана цена на ученик. Канене, изпращане, бал и фотосесии във Варна и региона. Запази дата за бал ' . $promSeason . '.')
 @section('meta_keywords', 'фотограф за абитуриентски бал варна, фотограф за бал варна цени, абитуриентска фотосесия варна, изпращане абитуриент, видеозаснемане бал, пред-бална фотосесия варна, Take Two Studio 1603')
 @section('og_title', 'Фотограф за абитуриентски бал Варна | Take Two Studio 1603')
 @section('og_description', 'Запазете спомените от вашия бал с кинематографично качество! Индивидуални фотосесии, видеозаснемане и изпращане на абитуриенти във Варна.')
@@ -54,7 +57,6 @@
                 @php
                     $promText = \App\Support\PageText::for('proms');
                     $promMin = $promPackages->min('price_eur');
-                    $promSeason = \App\Support\Seo\PromSeason::year();
                     $promCapsuleDefault = 'Take Two Studio 1603 е фото и видео студио във Варна, което заснема абитуриентски балове за цели класове: канене на класния ръководител, изпращане от училище, балната вечер и фотосесиите на класа. Цената е фиксирана на ученик' . ($promMin ? ' (от ' . number_format($promMin, 0) . ' €)' : '') . ', без скрити такси. Един координиран екип от фотограф, видеооператор и дрон пилот, а готовите снимки и клипът се доставят в онлайн галерия. Работим във Варна, Добрич и целия регион.';
                 @endphp
                 <h2 class="h3 mb-3 text-center">{{ $promText->get('intro', 'title', "Фотограф и видео за абитуриентски бал във Варна, випуск {$promSeason}") }}</h2>
@@ -94,7 +96,7 @@
         <div class="container">
             <h2 class="text-center mb-5">Защо да избереш нас?</h2>
             <div class="section-divider start mx-auto mb-5 mt-0"></div>
-            <div class="row g-4">
+            <div class="row gx-3 gx-sm-4 gy-4">
                 <div class="col-6 col-md-3">
                     <div class="reason-card cursor-pointer" onclick="document.getElementById('calculator')?.scrollIntoView({behavior: 'smooth'})">
                         <i class="fas fa-graduation-cap reason-icon"></i>
@@ -327,6 +329,7 @@
                             <input type="hidden" id="hiddenDetails" name="details">
                             <input type="hidden" name="orderType" value="Prom">
 
+                            @include('partials.share-estimate')
                             @include('partials.promo-code-input')
 
                             <div class="mt-4">
@@ -375,6 +378,7 @@
 @push('scripts')
     <script src="{{ \App\Support\Assets::versioned('vendor/glightbox/glightbox.min.js') }}"></script>
     <script src="{{ \App\Support\Assets::versioned('js/calculators/prom.js') }}"></script>
+    <script src="{{ \App\Support\Assets::versioned('js/calculators/share-estimate.js') }}"></script>
     <script>
         const lightbox = GLightbox({
             selector: '.glightbox'

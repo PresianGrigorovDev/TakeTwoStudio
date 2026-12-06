@@ -869,6 +869,7 @@ footer ul li a:hover {
 
 /* MOBILE SLIDERS & STICKY CTA */
 .mobile-sticky-bar {
+    visibility: hidden;
     display: none;
     position: fixed;
     bottom: 0;
@@ -886,7 +887,12 @@ footer ul li a:hover {
     pointer-events: none;
 }
 
+.cookie-banner:not([hidden]) ~ .mobile-sticky-bar {
+    display: none;
+}
+
 .mobile-sticky-bar.visible {
+    visibility: visible;
     opacity: 1;
     transform: translateY(0);
     pointer-events: auto;

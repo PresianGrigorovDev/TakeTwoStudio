@@ -207,34 +207,42 @@
                                 {{ session('success') }}
                             </div>
                         @endif
-                        <form action="{{ url('/submit-order') }}" method="post">
+                        @if($errors->commercialInquiry->any())
+                            <div role="alert" class="alert alert-danger">
+                                @foreach($errors->commercialInquiry->all() as $error)
+                                    <p class="mb-0">{{ $error }}</p>
+                                @endforeach
+                            </div>
+                        @endif
+                        <form action="{{ url('/submit-contact') }}" method="post">
                             @csrf
-                            <input type="hidden" name="orderType" value="Commercial">
+                            <input type="hidden" name="orderType" value="Реклама и Бизнес">
+                            <input type="hidden" name="form" value="commercial-inquiry">
 
                             @include('partials.promo-code-input')
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label class="form-label fw-bold">Име / Фирма</label>
-                                    <input type="text" class="form-control rounded-0 p-3 bg-light border-0" name="name"
+                                    <label for="commercial-name" class="form-label fw-bold">Име / Фирма</label>
+                                    <input type="text" class="form-control rounded-0 p-3 bg-light border-0" id="commercial-name" name="name" value="{{ old('name') }}"
                                         required placeholder="Вашето име">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label fw-bold">Телефон</label>
-                                    <input type="tel" class="form-control rounded-0 p-3 bg-light border-0" name="phone"
+                                    <label for="commercial-phone" class="form-label fw-bold">Телефон</label>
+                                    <input type="tel" class="form-control rounded-0 p-3 bg-light border-0" id="commercial-phone" name="phone" value="{{ old('phone') }}"
                                         required placeholder="Телефон за връзка">
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label fw-bold">Имейл</label>
-                                    <input type="email" class="form-control rounded-0 p-3 bg-light border-0" name="email"
+                                    <label for="commercial-email" class="form-label fw-bold">Имейл</label>
+                                    <input type="email" class="form-control rounded-0 p-3 bg-light border-0" id="commercial-email" name="email" value="{{ old('email') }}"
                                         required placeholder="Email адрес">
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label fw-bold">Описание на проекта</label>
-                                    <textarea class="form-control rounded-0 p-3 bg-light border-0" rows="5" name="message"
-                                        placeholder="Какъв тип заснемане ви трябва? Дата, локация, специфични изисквания..."></textarea>
+                                    <label for="commercial-message" class="form-label fw-bold">Описание на проекта</label>
+                                    <textarea class="form-control rounded-0 p-3 bg-light border-0" rows="5" id="commercial-message" name="message"
+                                        placeholder="Какъв тип заснемане ви трябва? Дата, локация, специфични изисквания...">{{ old('message') }}</textarea>
                                 </div>
                                 <div class="col-12">
-                                    @include('partials.gdpr-consent', ['consentId' => 'commercial'])
+                                    @include('partials.gdpr-consent', ['consentId' => 'commercial', 'consentErrorBag' => 'commercialInquiry'])
                                 </div>
                                 <div class="col-12 text-center mt-4">
                                     <button type="submit" class="btn btn-submit px-5 py-3 fs-5">Изпрати

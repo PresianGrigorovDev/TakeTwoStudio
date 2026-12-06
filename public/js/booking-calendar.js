@@ -33,16 +33,33 @@ document.addEventListener('DOMContentLoaded', function () {
         loadMonth();
     });
 
+    var monthRequest = 0;
+    var calendarError = document.getElementById('calError');
+    document.getElementById('calRetry').addEventListener('click', loadMonth);
+
     function loadMonth() {
+        var request = ++monthRequest;
+        grid.replaceChildren();
+        calendarError.hidden = true;
         title.textContent = monthNames[currentMonth] + ' ' + currentYear;
         var isCurrentMonth = (currentYear === now.getFullYear() && currentMonth === now.getMonth());
         var isPast = (currentYear < now.getFullYear()) || (currentYear === now.getFullYear() && currentMonth < now.getMonth());
         prevBtn.disabled = isCurrentMonth || isPast;
 
         fetch('/api/booking-availability?year=' + currentYear + '&month=' + (currentMonth + 1))
-            .then(function (r) { return r.json(); })
-            .then(function (data) { renderCalendar(data); })
-            .catch(function () { renderCalendar({}); });
+            .then(function (response) {
+                if (!response.ok) throw new Error('availability');
+                return response.json();
+            })
+            .then(function (data) {
+                if (request === monthRequest) renderCalendar(data);
+            })
+            .catch(function () {
+                if (request === monthRequest) {
+                    grid.replaceChildren();
+                    calendarError.hidden = false;
+                }
+            });
     }
 
     function renderCalendar(data) {
@@ -57,14 +74,17 @@ document.addEventListener('DOMContentLoaded', function () {
             grid.appendChild(empty);
         }
 
+        var labels = { available: 'свободна', partial: 'частично заета', unavailable: 'заета', past: 'минала дата' };
         for (var d = 1; d <= lastDay.getDate(); d++) {
             var dateStr = currentYear + '-' + pad(currentMonth + 1) + '-' + pad(d);
-            var status = data[dateStr] || 'available';
+            var status = data[dateStr];
+            if (!Object.hasOwn(labels, status)) throw new Error('availability');
 
-            var cell = document.createElement('div');
+            var cell = document.createElement('button');
+            cell.type = 'button';
             cell.className = 'cal-day ' + status;
-            // Cells are rebuilt on every render (grid.innerHTML = ''), so the attribute never goes stale.
-            if (status === 'past' || status === 'unavailable') cell.setAttribute('aria-disabled', 'true');
+            cell.disabled = status === 'past' || status === 'unavailable';
+            cell.setAttribute('aria-label', d + ' ' + monthNames[currentMonth] + ' ' + currentYear + ', ' + labels[status]);
             cell.textContent = d;
             cell.dataset.date = dateStr;
 
@@ -110,9 +130,10 @@ document.addEventListener('DOMContentLoaded', function () {
         fetch('/api/booking-hours?date=' + dateStr)
             .then(function (r) { return r.json(); })
             .then(function (hours) {
-                renderTimeSlots(hours);
+                if (dateStr === selectedDate) renderTimeSlots(hours);
             })
             .catch(function () {
+                if (dateStr !== selectedDate) return;
                 timeSlotsWrapper.innerHTML = '<p class="text-danger text-center">Грешка при зареждане.</p>';
             });
     }
