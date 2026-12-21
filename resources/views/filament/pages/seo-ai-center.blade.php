@@ -12,6 +12,9 @@
                 <strong>Тестова среда · {{ request()->getHost() }}</strong>
                 <p class="text-sm">{{ $history ? 'Последна проверка на '.$stamp($history[0]['time']).' ч.' : 'Все още няма записан отчет.' }}</p>
             </div>
+            @if ($history)
+                <x-filament::button color="gray" wire:click="downloadHistory">Изтегли историята (JSON)</x-filament::button>
+            @endif
             <x-filament::button wire:click="scan" wire:loading.attr="disabled" wire:target="scan">
                 <span wire:loading.remove wire:target="scan">Провери сега</span>
                 <span wire:loading wire:target="scan">Проверявам адресите…</span>
@@ -66,6 +69,11 @@
                             <p class="text-sm mt-2">{{ $label }} · {{ $row[$field] ?: 'Липсва' }}</p>
                         @endif
                     @endforeach
+                    @if (isset($row['draft']))
+                        <p class="mt-2"><strong>Чернова за преглед</strong></p>
+                        @if (!$row['title']) <p>{{ $row['draft'] }}</p> @endif
+                        @if (!$row['description']) <p>{{ $row['draft_description'] }}</p> @endif
+                    @endif
                     @if ($old && $old !== $row)
                         <p class="text-sm mt-2">Преди · {{ $old['code'] }} · {{ implode(' ', $old['issues']) ?: 'OK' }}</p>
                     @endif

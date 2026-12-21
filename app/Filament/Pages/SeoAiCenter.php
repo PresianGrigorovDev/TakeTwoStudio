@@ -38,6 +38,14 @@ class SeoAiCenter extends Page
         }
     }
 
+    public function downloadHistory()
+    {
+        $history = $this->audit()->history();
+        return response()->streamDownload(static function () use ($history) {
+            echo json_encode($history, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        }, 'seo-stage-'.date('Y-m-d').'.json', ['Content-Type' => 'application/json']);
+    }
+
     protected function getViewData(): array
     {
         try {

@@ -5,6 +5,11 @@ use Illuminate\Http\Request;
 
 define('LARAVEL_START', microtime(true));
 
+// Staging must stay out of search, including XML and text routes.
+if (preg_match('/^lara[.]taketwostudio1603[.]com(:443)?$/iD', $_SERVER['HTTP_HOST'] ?? '')) {
+    header('X-Robots-Tag: noindex');
+}
+
 // Determine if the application is in maintenance mode...
 if (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php')) {
     require $maintenance;

@@ -50,18 +50,7 @@ final class StageAudit
             }
             $items = [];
             $seen = [];
-            foreach (self::PATHS as $path) {
-                $ch = curl_init('https://'.self::HOST.$path);
-                curl_setopt_array($ch, [
-                    CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_FOLLOWLOCATION => false,
-                    CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 6, CURLOPT_ENCODING => '',
-                    CURLOPT_USERAGENT => 'TakeTwoStageAudit/1.0',
-                ]);
-                $response = curl_exec($ch);
-                $size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
-                $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-                $row = self::inspect($path, $response === false ? 0 : $code,
-                    substr((string) $response, 0, $size), substr((string) $response, $size));
+            foreach ($this->responses() as $path => $row) {
                 foreach (['title' => 'заглавие', 'description' => 'описание'] as $field => $label) {
                     if (empty($row[$field])) continue;
                     $value = $row[$field];
@@ -79,6 +68,43 @@ final class StageAudit
             return true;
         } finally {
             fclose($lock);
+        }
+    }
+
+    // Two simultaneous requests keep the audit light on shared hosting.
+    private function responses(): \Generator
+    {
+        foreach (array_chunk(self::PATHS, 2) as $paths) {
+            $multi = curl_multi_init();
+            $handles = [];
+            foreach ($paths as $path) {
+                $ch = curl_init('https://'.self::HOST.$path);
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_TIMEOUT => 15, CURLOPT_ENCODING => '',
+                    CURLOPT_USERAGENT => 'TakeTwoStageAudit/1.0',
+                ]);
+                $handles[$path] = $ch;
+                curl_multi_add_handle($multi, $ch);
+            }
+            do {
+                $state = curl_multi_exec($multi, $active);
+                if ($active && curl_multi_select($multi, 1.0) === -1) usleep(10000);
+            } while ($active && $state === CURLM_OK);
+            foreach ($handles as $path => $ch) {
+                $response = (string) curl_multi_getcontent($ch);
+                $size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+                $code = curl_errno($ch) ? 0 : curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+                curl_multi_remove_handle($multi, $ch);
+                if ($code === 0 || in_array($code, [502, 503, 504], true)) {
+                    usleep(300000);
+                    $response = (string) curl_exec($ch);
+                    $size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+                    $code = curl_errno($ch) ? 0 : curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+                }
+                yield $path => self::inspect($path, $code, substr($response, 0, $size), substr($response, $size));
+            }
+            curl_multi_close($multi);
         }
     }
 
@@ -127,6 +153,10 @@ final class StageAudit
             $out['title'] = $read('//title');
             $out['description'] = $read('//meta[@name="description"]/@content');
             $out['h1'] = $read('//h1');
+            if ($out['h1'] && (!$out['title'] || !$out['description'])) {
+                $out['draft'] = $out['h1'].' | Take Two Studio 1603';
+                $out['draft_description'] = $out['h1'].'. Разгледайте работата на Take Two Studio 1603 и се свържете с екипа за повече информация.';
+            }
             if (!$out['title']) $issues[] = 'Добави заглавие с услугата и града.';
             if (!$out['description']) $issues[] = 'Добави описание на услугата и начин за запитване.';
             if (!$out['h1'] || $x->query('//h1')->length !== 1) $issues[] = 'Остави едно основно заглавие H1 с текст.';

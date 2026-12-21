@@ -12,7 +12,11 @@
     <meta name="description" content="@yield('meta_description', 'Търсите сватбен фотограф във Варна? Take Two Studio 1603 предлага професионално фото и видеозаснемане за сватби, абитуриентски балове и кръщенета в цялата страна. 4K качество и дрон услуги.')">
     <meta name="keywords" content="@yield('meta_keywords', 'сватбен фотограф варна, видеозаснемане сватба, фотограф за бал, заснемане на кръщене, професионална фотосесия варна, дрон услуги, Take Two Studio 1603')">
     <meta name="author" content="Take Two Studio 1603">
-    <meta name="robots" content="@yield('meta_robots', 'index, follow')">
+    @if (request()->getHost() === 'lara.taketwostudio1603.com')
+        <meta name="robots" content="noindex, follow">
+    @else
+        <meta name="robots" content="@yield('meta_robots', 'index, follow')">
+    @endif
 
     @php
         // url()->current() is safe: URL::forceRootUrl() (AppServiceProvider) and the

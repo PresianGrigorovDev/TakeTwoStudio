@@ -17,4 +17,7 @@ verify(StageAudit::inspect('/sitemap.xml', 200, '', '<urlset><url><loc>/</loc></
 $robots = StageAudit::inspect('/robots.txt', 200, '', "User-agent: *\nDisallow: /\nUser-agent: OAI-SearchBot\nAllow: /");
 verify($robots['bots']['Googlebot'] !== $robots['bots']['OAI-SearchBot']);
 verify(!empty(StageAudit::inspect('/llms.txt', 200, '', '<html/>')['issues']));
+$draft = StageAudit::inspect('/', 200, '', '<h1>Фото</h1>');
+verify(str_contains($draft['draft_description'], 'Фото'));
+verify(!isset($ok['draft']));
 echo "OK\n";
