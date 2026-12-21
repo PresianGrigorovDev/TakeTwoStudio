@@ -18,6 +18,16 @@
     RewriteCond %{THE_REQUEST} ^[A-Z]+\s/+(?:public(?:/+|(?=[\s?])))?(?:index\.php(?:/+|(?=[\s?])))?([^\s?]*?)/*[\s?] [NC]
     RewriteRule ^ https://taketwostudio1603.com/%1 [R=301,L,NE]
 
+    # Keep legacy links and Apple icon requests on the current host.
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteRule ^about(?:-us)?$ /za-nas [R=301,L]
+
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteRule ^contact(?:-us)?$ /kontakti [R=301,L]
+
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteRule ^apple-touch-icon(?:-precomposed)?\.png$ /css/img/favicon_io/apple-touch-icon.png [R=301,L]
+
     # Only the front controller may execute PHP inside public/
     RewriteRule ^(?!index\.php$).+\.php$ - [F,L]
 
