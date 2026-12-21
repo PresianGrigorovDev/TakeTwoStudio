@@ -83,6 +83,10 @@
 </IfModule>
 
 <IfModule mod_headers.c>
+    # Keep staging out of search results. Never apply this to production.
+    SetEnvIfNoCase Host "^lara\\.taketwostudio1603\\.com(:443)?$" seo_staging
+    Header always set X-Robots-Tag "noindex" env=seo_staging
+
     # HTTPS only (the root .htaccess 301s every http request). No includeSubDomains/preload.
     Header always set Strict-Transport-Security "max-age=31536000"
 

@@ -1,108 +1,81 @@
 <x-filament-panels::page>
+    @php
+        $items = $history[0]['items'] ?? [];
+        $previous = $history[1]['items'] ?? [];
+        $warnings = fn ($rows) => count(array_filter($rows, fn ($r) => !empty($r['issues'])));
+        $stamp = fn ($ts) => (new DateTimeImmutable('@'.$ts))->setTimezone(new DateTimeZone('Europe/Sofia'))->format('d.m.Y H:i');
+        $trend = array_reverse(array_slice($history, 0, 14));
+    @endphp
     <x-filament::section>
-        <div wire:ignore data-seo-center class="space-y-4">
-            <p>Проверка на публичните страници на <strong>{{ request()->getHost() }}</strong>. Резултатите се сравняват с последната проверка в този браузър.</p>
-            <x-filament::button type="button" data-run>Провери сайта</x-filament::button>
-            <p role="status" aria-live="polite"></p>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm" style="text-align:left">
-                    <thead><tr><th>Адрес</th><th>HTTP</th><th>Резултат</th><th>Промяна</th></tr></thead>
-                    <tbody></tbody>
-                </table>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <strong>Тестова среда · {{ request()->getHost() }}</strong>
+                <p class="text-sm">{{ $history ? 'Последна проверка на '.$stamp($history[0]['time']).' ч.' : 'Все още няма записан отчет.' }}</p>
             </div>
-            <p class="text-sm">Проверката на robots.txt обхваща забрани за целия сайт. Наличието на llms.txt не доказва, че AI системите цитират сайта. Не се изпращат заявки към платени API.</p>
+            <x-filament::button wire:click="scan" wire:loading.attr="disabled" wire:target="scan">
+                <span wire:loading.remove wire:target="scan">Провери сега</span>
+                <span wire:loading wire:target="scan">Проверявам адресите…</span>
+            </x-filament::button>
         </div>
+        <p role="status">{{ $failed ? 'Няма достъп до историята. Провери SQLite и правата за запис.' : $message }}</p>
     </x-filament::section>
-    @script
-    <script>
-    {
-        const panel = $wire.$el.querySelector('[data-seo-center]');
-        const button = panel.querySelector('[data-run]');
-        const status = panel.querySelector('[role=status]');
-        const body = panel.querySelector('tbody');
-        const key = 'seo-center-v1';
-        const paths = ['/', '/za-nas', '/kontakti', '/blog', '/robots.txt', '/sitemap.xml', '/llms.txt', '/llms-full.txt'];
-        const staging = location.hostname === 'lara.taketwostudio1603.com';
 
-        function check(path, response, source) {
-            if (!response.ok) return ['Провери HTTP отговора'];
-            if (!source.trim()) return ['Празен отговор'];
-            const issues = [];
-            if (path === '/robots.txt') {
-                if (!/^user-agent:/im.test(source)) return ['Невалиден robots.txt'];
-                const groups = source.replace(/#.*$/gm, '').split(/\n\s*\n/);
-                for (const bot of ['Googlebot', 'OAI-SearchBot']) {
-                    const matches = name => groups.filter(group => group.split('\n').some(line =>
-                        line.trim().toLowerCase().replace(/\s/g, '') === 'user-agent:' + name.toLowerCase()));
-                    const specific = matches(bot);
-                    if ((specific.length ? specific : matches('*')).some(group => /^disallow:\s*\/\s*$/im.test(group))) {
-                        issues.push(bot + ' има забрана за /');
-                    }
-                }
-            } else if (path === '/sitemap.xml') {
-                const xml = new DOMParser().parseFromString(source, 'application/xml');
-                if (!['sitemapindex','urlset'].includes(xml.documentElement.localName) || !xml.querySelector('loc')) issues.push('Невалиден или празен sitemap');
-            } else if (path.endsWith('.txt')) {
-                if (!response.headers.get('content-type')?.includes('text/plain') || /^\s*</.test(source)) issues.push('Очаква се текстов файл');
-            } else {
-                const doc = document.implementation.createHTMLDocument('');
-                const template = doc.createElement('template');
-                template.innerHTML = source;
-                const page = template.content;
-                const meta = name => page.querySelector('meta[name="'+name+'"]')?.content || '';
-                if (!page.querySelector('title')?.textContent.trim()) issues.push('Липсва заглавие');
-                if (!meta('description').trim()) issues.push('Липсва описание');
-                if (page.querySelectorAll('h1').length !== 1) issues.push('H1: ' + page.querySelectorAll('h1').length);
-                if (page.querySelector('link[rel=canonical]')?.getAttribute('href') !== location.origin + path) issues.push('Провери canonical');
-                const robots = meta('robots') + ' ' + (response.headers.get('x-robots-tag') || '');
-                const blocked = /\b(noindex|none)\b/i.test(robots);
-                if (staging && !blocked) issues.push('Тестова страница без noindex');
-                if (!staging && blocked) issues.push('Забранено индексиране');
-                const missing = page.querySelectorAll('img:not([alt])').length;
-                if (missing) issues.push('Без alt: ' + missing);
-                const schema = page.querySelectorAll('script[type="application/ld+json"]');
-                if (!schema.length) issues.push('Липсва JSON-LD');
-                for (const item of schema) {
-                    try { JSON.parse(item.textContent); } catch { issues.push('Невалиден JSON-LD'); break; }
-                }
-            }
-            return issues;
-        }
-
-        button.onclick = async () => {
-            if (button.disabled) return;
-            button.disabled = true;
-            body.replaceChildren();
-            const results = {};
-            let previous = {};
-            try { previous = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
-            let warnings = 0;
-            try {
-                for (const path of paths) {
-                    status.textContent = 'Проверявам ' + path;
-                    let code = '—', issues = [];
-                    try {
-                        const res = await fetch(path, {credentials:'omit', cache:'no-store', redirect:'manual', signal:AbortSignal.timeout(10000)});
-                        code = res.status || '3xx';
-                        issues = res.type === 'opaqueredirect' ? ['Пренасочване'] : check(path, res, await res.text());
-                    } catch { issues = ['Неуспешна проверка']; }
-                    if (issues.length) warnings++;
-                    const summary = issues.join(' · ') || 'OK';
-                    results[path] = code + ' ' + summary;
-                    const change = !previous[path] ? 'Първа проверка' : previous[path] === results[path] ? 'Без промяна' : 'Преди: ' + previous[path];
-                    const row = body.insertRow();
-                    for (const value of [path, code, summary, change]) {
-                        const cell = row.insertCell();
-                        cell.style.padding = '12px 12px 12px 0';
-                        cell.textContent = value;
-                    }
-                }
-                status.textContent = new Date().toLocaleString('bg-BG') + ' · Проверени: ' + paths.length + ' · За преглед: ' + warnings;
-                try { localStorage.setItem(key, JSON.stringify(results)); } catch { status.textContent += ' · Без запазена история'; }
-            } finally { button.disabled = false; }
-        };
-        button.click();
-    }
-    </script>
-    @endscript
+    @if ($items)
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px">
+            @foreach (['Проверени адреси' => count($items), 'HTTP 200' => count(array_filter($items, fn ($r) => $r['code'] === 200)), 'За преглед' => $warnings($items), 'Коригирани адреси' => count(array_filter($previous, fn ($r,$p) => $r['issues'] && isset($items[$p]) && !$items[$p]['issues'], ARRAY_FILTER_USE_BOTH))] as $label => $value)
+                <x-filament::section>
+                    <p class="text-sm">{{ $label }}</p>
+                    <strong style="font-size:2rem">{{ $value }}</strong>
+                </x-filament::section>
+            @endforeach
+        </div>
+        <x-filament::section heading="Адреси за преглед · последни 14 проверки">
+            <div style="display:flex;align-items:end;gap:12px;overflow:auto">
+                @foreach ($trend as $point)
+                    @php $n = $warnings($point['items']); @endphp
+                    <div title="{{ $stamp($point['time']) }}" style="text-align:center;min-width:52px">
+                        <strong>{{ $n }}</strong>
+                        <div style="height:{{ 3 + round(85*$n/max(1,count($point['items']))) }}px;background:{{ $n ? '#d97706' : '#059669' }};border-radius:4px"></div>
+                        <small>{{ substr($stamp($point['time']),0,5) }}</small>
+                    </div>
+                @endforeach
+            </div>
+        </x-filament::section>
+        <x-filament::section heading="Достъп на роботи според robots.txt">
+            @forelse (($items['/robots.txt']['bots'] ?? []) as $bot => $state)
+                <p><strong>{{ $bot }}</strong> · {{ $state }}</p>
+            @empty
+                <p>Липсват данни за правилата.</p>
+            @endforelse
+            <p class="text-sm mt-4">Проверяваме само общите забрани. Достъпът и наличието на llms.txt не доказват цитиране в AI отговори.</p>
+        </x-filament::section>
+        <x-filament::section heading="Резултати и препоръки">
+            @foreach (collect($items)->sortByDesc(fn ($row) => count($row['issues'])) as $path => $row)
+                @php $old = $previous[$path] ?? null; @endphp
+                <details style="padding:12px 0;border-bottom:1px solid #8884" @if($row['issues']) open @endif>
+                    <summary style="cursor:pointer;overflow-wrap:anywhere">
+                        <strong>{{ $path }}</strong> · {{ $row['code'] ?: 'Без отговор' }} ·
+                        {{ $row['issues'] ? 'За преглед' : 'OK' }}
+                        @if ($old && $old !== $row) · Промяна @endif
+                    </summary>
+                    @foreach ($row['issues'] as $issue)
+                        <p class="mt-2"><strong>{{ $issue }}</strong></p>
+                    @endforeach
+                    @foreach (['title'=>'Заглавие','description'=>'Описание','h1'=>'H1'] as $field=>$label)
+                        @if (isset($row[$field]))
+                            <p class="text-sm mt-2">{{ $label }} · {{ $row[$field] ?: 'Липсва' }}</p>
+                        @endif
+                    @endforeach
+                    @if ($old && $old !== $row)
+                        <p class="text-sm mt-2">Преди · {{ $old['code'] }} · {{ implode(' ', $old['issues']) ?: 'OK' }}</p>
+                    @endif
+                </details>
+            @endforeach
+        </x-filament::section>
+        <x-filament::section heading="История · последни 30 проверки" collapsible collapsed>
+            @foreach ($history as $point)
+                <p>{{ $stamp($point['time']) }} · {{ $warnings($point['items']) }} от {{ count($point['items']) }} адреса за преглед</p>
+            @endforeach
+        </x-filament::section>
+    @endif
 </x-filament-panels::page>

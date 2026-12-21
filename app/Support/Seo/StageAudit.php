@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Support\Seo;
+
+use DOMDocument;
+use DOMXPath;
+use PDO;
+
+final class StageAudit
+{
+    public const HOST = 'lara.taketwostudio1603.com';
+    public const PATHS = [
+        '/', '/weddings', '/proms', '/baptism', '/commercial', '/family', '/portrait',
+        '/automotive', '/architectural', '/events', '/ceni', '/za-nas', '/kontakti',
+        '/abiturientski-bal-varna', '/blog', '/robots.txt', '/sitemap.xml', '/llms.txt', '/llms-full.txt',
+    ];
+
+    private PDO $db;
+
+    public function __construct(private string $dir)
+    {
+        if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {
+            throw new \RuntimeException('Cannot create audit directory');
+        }
+        $this->db = new PDO('sqlite:'.$dir.'/history.sqlite');
+        $this->db->exec('PRAGMA busy_timeout=3000');
+        $this->db->exec('CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, created INTEGER, payload TEXT)');
+    }
+
+    public function history(): array
+    {
+        $rows = $this->db->query('SELECT created,payload FROM reports ORDER BY id DESC LIMIT 30');
+        $history = [];
+        foreach ($rows as $row) {
+            $history[] = ['time' => (int) $row['created'], 'items' => json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR)];
+        }
+        return $history;
+    }
+
+    public function run(bool $daily = false): bool
+    {
+        $lock = fopen($this->dir.'/audit.lock', 'c');
+        if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+            return false;
+        }
+        try {
+            $last = (int) $this->db->query('SELECT MAX(created) FROM reports')->fetchColumn();
+            if (time() - $last < ($daily ? 82800 : 300)) {
+                return false;
+            }
+            $items = [];
+            $seen = [];
+            foreach (self::PATHS as $path) {
+                $ch = curl_init('https://'.self::HOST.$path);
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 6, CURLOPT_ENCODING => '',
+                    CURLOPT_USERAGENT => 'TakeTwoStageAudit/1.0',
+                ]);
+                $response = curl_exec($ch);
+                $size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+                $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+                $row = self::inspect($path, $response === false ? 0 : $code,
+                    substr((string) $response, 0, $size), substr((string) $response, $size));
+                foreach (['title' => 'заглавие', 'description' => 'описание'] as $field => $label) {
+                    if (empty($row[$field])) continue;
+                    $value = $row[$field];
+                    if (isset($seen[$field][$value])) {
+                        $row['issues'][] = 'Напиши уникално '.$label.'. Повтаря се с '.$seen[$field][$value];
+                    } else {
+                        $seen[$field][$value] = $path;
+                    }
+                }
+                $items[$path] = $row;
+            }
+            $this->db->prepare('INSERT INTO reports(created,payload) VALUES (?,?)')
+                ->execute([time(), json_encode($items, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)]);
+            $this->db->exec('DELETE FROM reports WHERE id NOT IN (SELECT id FROM reports ORDER BY id DESC LIMIT 180)');
+            return true;
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    public static function inspect(string $path, int $code, string $headers, string $body): array
+    {
+        $issues = [];
+        $out = ['code' => $code];
+        if ($code !== 200 || trim($body) === '') {
+            return $out + ['issues' => [$code ? 'Провери HTTP отговора и съдържанието.' : 'Провери достъпа от хостинга и TLS.']];
+        }
+        if ($path === '/robots.txt') {
+            $rules = [];
+            $agents = [];
+            $started = false;
+            foreach (explode("\n", strtolower($body)) as $line) {
+                $parts = explode(':', explode('#', $line)[0], 2);
+                if (count($parts) !== 2) continue;
+                [$key, $value] = array_map('trim', $parts);
+                if ($key === 'user-agent') {
+                    if ($started) $agents = [];
+                    $started = false;
+                    $agents[] = $value;
+                    $rules[$value] ??= [];
+                } elseif (in_array($key, ['allow','disallow'], true)) {
+                    $started = true;
+                    foreach ($agents as $agent) $rules[$agent][$key][] = $value;
+                }
+            }
+            if (!$rules) $issues[] = 'Провери формата на robots.txt.';
+            foreach (['Googlebot','OAI-SearchBot','Google-Extended'] as $bot) {
+                $group = $rules[strtolower($bot)] ?? $rules['*'] ?? [];
+                $deny = array_intersect(['/', '/*'], $group['disallow'] ?? []) && !in_array('/', $group['allow'] ?? [], true);
+                $out['bots'][$bot] = $deny ? 'Забрана за /' : 'Без обща забрана';
+            }
+        } elseif ($path === '/sitemap.xml') {
+            $xml = new DOMDocument();
+            if (!@$xml->loadXML($body, LIBXML_NONET) || !in_array($xml->documentElement->localName, ['sitemapindex','urlset'])
+                || !$xml->getElementsByTagName('loc')->length) $issues[] = 'Провери XML структурата и адресите в картата.';
+        } elseif (str_ends_with($path, '.txt')) {
+            if (!preg_match('/^content-type:\s*text\/plain/im', $headers) || str_starts_with(ltrim($body), '<')) $issues[] = 'Върни текстов файл вместо HTML.';
+        } else {
+            $dom = new DOMDocument();
+            @$dom->loadHTML('<?xml encoding="UTF-8">'.$body, LIBXML_NONET);
+            $x = new DOMXPath($dom);
+            $read = fn ($query) => trim($x->evaluate('string('.$query.')'));
+            $out['title'] = $read('//title');
+            $out['description'] = $read('//meta[@name="description"]/@content');
+            $out['h1'] = $read('//h1');
+            if (!$out['title']) $issues[] = 'Добави заглавие с услугата и града.';
+            if (!$out['description']) $issues[] = 'Добави описание на услугата и начин за запитване.';
+            if (!$out['h1'] || $x->query('//h1')->length !== 1) $issues[] = 'Остави едно основно заглавие H1 с текст.';
+            if ($read('//link[@rel="canonical"]/@href') !== 'https://'.self::HOST.$path) $issues[] = 'Провери каноничния адрес.';
+            if (!preg_match('/^x-robots-tag:[^\r\n]*\bnoindex\b/im', $headers) && !preg_match('/\b(noindex|none)\b/i', $read('//meta[@name="robots"]/@content'))) $issues[] = 'Ограничи индексирането на тестовата страница.';
+            $missing = $x->query('//img[not(@alt)]')->length;
+            if ($missing) $issues[] = 'Провери изображенията без alt ('.$missing.').';
+            $nodes = $x->query('//script[@type="application/ld+json"]');
+            if (!$nodes->length) $issues[] = 'Добави подходящи структурирани данни.';
+            foreach ($nodes as $node) {
+                json_decode($node->textContent);
+                if (json_last_error() !== JSON_ERROR_NONE) $issues[] = 'Поправи синтаксиса на JSON-LD.';
+            }
+        }
+        return $out + ['issues' => $issues];
+    }
+}
