@@ -31,12 +31,6 @@ RewriteRule ^(_legacy|Ardes|app|bootstrap|config|database|docs|resources|routes|
 RewriteRule ^storage/(app/private|framework|logs)(/|$) - [F,L]
 RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|README\.md|[^/]+\.(py|sql|sh|bak|log))$ - [F,L]
 
-# Preview only: use published portfolio images when the staging upload is absent.
-RewriteCond %{HTTP_HOST} ^lara\.taketwostudio1603\.com$ [NC]
-RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
-RewriteCond %{DOCUMENT_ROOT}/public%{REQUEST_URI} !-f
-RewriteRule ^(storage/(?:wedding_galleries|baptism_galleries|commercial_portfolio_photos|event_portfolio_photos|hero-images|partners|portfolio|portrait_portfolio_photos|prom_portfolio_photos|team)/(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.(?:jpe?g|webp|png|avif))$ https://taketwostudio1603.com/$1 [R=302,L,NC,QSD]
-
 # 2) ONE 301 to the canonical URL (GET/HEAD only) when ANY of:
 #    http, www, /public prefix, index.php, trailing slash.
 #    Query string is preserved automatically (no "?" in the substitution).
