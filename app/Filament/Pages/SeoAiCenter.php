@@ -14,7 +14,7 @@ class SeoAiCenter extends Page
 
     public static function canAccess(): bool
     {
-        return request()->getHost() === StageAudit::HOST && auth()->user()?->isAdmin() === true;
+        return request()->getHost() === StageAudit::site() && auth()->user()?->isAdmin() === true;
     }
 
     public string $message = '';
@@ -22,7 +22,7 @@ class SeoAiCenter extends Page
     private function audit(): StageAudit
     {
         abort_unless(static::canAccess(), 403);
-        return new StageAudit(storage_path('app/private/seo-stage'));
+        return new StageAudit(storage_path('app/private/'.(StageAudit::site() === StageAudit::LIVE ? 'seo-live' : 'seo-stage')));
     }
 
     public function scan(): void
@@ -43,18 +43,17 @@ class SeoAiCenter extends Page
         $history = $this->audit()->history();
         return response()->streamDownload(static function () use ($history) {
             echo json_encode($history, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        }, 'seo-stage-'.date('Y-m-d').'.json', ['Content-Type' => 'application/json']);
+        }, 'seo-audit-'.date('Y-m-d').'.json', ['Content-Type' => 'application/json']);
     }
 
     protected function getViewData(): array
     {
-        $gsc = \App\Support\Seo\SearchConsole::report();
         try {
             $history = $this->audit()->history();
         } catch (\Throwable $e) {
             report($e);
-            return ['gsc' => $gsc, 'history' => [], 'failed' => true];
+            return ['history' => [], 'failed' => true];
         }
-        return ['gsc' => $gsc, 'history' => $history, 'failed' => false];
+        return ['history' => $history, 'failed' => false];
     }
 }

@@ -9,6 +9,13 @@ use PDO;
 final class StageAudit
 {
     public const HOST = 'lara.taketwostudio1603.com';
+    public const LIVE = 'taketwostudio1603.com';
+
+    public static function site(): string
+    {
+        return basename(dirname(__DIR__, 3)) === 'public_html' ? self::LIVE : self::HOST;
+    }
+
     public const PATHS = [
         '/', '/weddings', '/proms', '/baptism', '/commercial', '/family', '/portrait',
         '/automotive', '/architectural', '/events', '/ceni', '/za-nas', '/kontakti',
@@ -78,7 +85,7 @@ final class StageAudit
             $multi = curl_multi_init();
             $handles = [];
             foreach ($paths as $path) {
-                $ch = curl_init('https://'.self::HOST.$path);
+                $ch = curl_init('https://'.self::site().$path);
                 curl_setopt_array($ch, [
                     CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_FOLLOWLOCATION => false,
                     CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_TIMEOUT => 15, CURLOPT_ENCODING => '',
@@ -102,13 +109,13 @@ final class StageAudit
                     $size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
                     $code = curl_errno($ch) ? 0 : curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
                 }
-                yield $path => self::inspect($path, $code, substr($response, 0, $size), substr($response, $size));
+                yield $path => self::inspect($path, $code, substr($response, 0, $size), substr($response, $size), self::site());
             }
             curl_multi_close($multi);
         }
     }
 
-    public static function inspect(string $path, int $code, string $headers, string $body): array
+    public static function inspect(string $path, int $code, string $headers, string $body, string $site = self::HOST): array
     {
         $issues = [];
         $out = ['code' => $code];
@@ -137,6 +144,7 @@ final class StageAudit
             foreach (['Googlebot','OAI-SearchBot','Google-Extended'] as $bot) {
                 $group = $rules[strtolower($bot)] ?? $rules['*'] ?? [];
                 $deny = array_intersect(['/', '/*'], $group['disallow'] ?? []) && !in_array('/', $group['allow'] ?? [], true);
+                if ($site === self::LIVE && $deny && $bot === 'Googlebot') $issues[] = 'Провери забраната за Googlebot.';
                 $out['bots'][$bot] = $deny ? 'Забрана за /' : 'Без обща забрана';
             }
         } elseif ($path === '/sitemap.xml') {
@@ -160,8 +168,11 @@ final class StageAudit
             if (!$out['title']) $issues[] = 'Добави заглавие с услугата и града.';
             if (!$out['description']) $issues[] = 'Добави описание на услугата и начин за запитване.';
             if (!$out['h1'] || $x->query('//h1')->length !== 1) $issues[] = 'Остави едно основно заглавие H1 с текст.';
-            if ($read('//link[@rel="canonical"]/@href') !== 'https://'.self::HOST.$path) $issues[] = 'Провери каноничния адрес.';
-            if (!preg_match('/^x-robots-tag:[^\r\n]*\bnoindex\b/im', $headers) && !preg_match('/\b(noindex|none)\b/i', $read('//meta[@name="robots"]/@content'))) $issues[] = 'Ограничи индексирането на тестовата страница.';
+            if ($read('//link[@rel="canonical"]/@href') !== 'https://'.$site.$path) $issues[] = 'Провери каноничния адрес.';
+            $blocked = preg_match('/^x-robots-tag:[^\r\n]*\b(noindex|none)\b/im', $headers)
+                || preg_match('/\b(noindex|none)\b/i', $read('//meta[@name="robots"]/@content'));
+            if ($site === self::HOST && !$blocked) $issues[] = 'Ограничи индексирането на тестовата страница.';
+            if ($site === self::LIVE && $blocked) $issues[] = 'Провери защо индексирането е забранено.';
             $missing = $x->query('//img[not(@alt)]')->length;
             if ($missing) $issues[] = 'Провери изображенията без alt ('.$missing.').';
             $nodes = $x->query('//script[@type="application/ld+json"]');
