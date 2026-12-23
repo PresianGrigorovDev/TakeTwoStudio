@@ -140,7 +140,16 @@
     </nav>
 
     <main id="main-content">
-        @yield('content')
+        @if(request()->getHost() === 'lara.taketwostudio1603.com' && request()->is('/', 'weddings', 'proms', 'baptism', 'events', 'commercial', 'architectural', 'portrait', 'graduation'))
+            {{-- The preview host has no public uploads. Reuse only published gallery image URLs. --}}
+            {!! preg_replace(
+                '~(?<=["\'\(])(/storage/(?:wedding_galleries|baptism_galleries|commercial_portfolio_photos|event_portfolio_photos|hero-images|partners|portfolio|portrait_portfolio_photos|prom_portfolio_photos|team)/(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.(?:jpe?g|webp|png|avif))(?=["\'\)?\s])~i',
+                'https://taketwostudio1603.com$1',
+                $__env->yieldContent('content')
+            ) !!}
+        @else
+            @yield('content')
+        @endif
     </main>
 
     <footer class="text-center">
