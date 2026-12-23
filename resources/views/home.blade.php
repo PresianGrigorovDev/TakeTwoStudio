@@ -37,7 +37,7 @@
         </div>
     </header>
 
-    <section id="portfolio" class="pb-5">
+    <section id="portfolio" class="pt-4 pb-5">
         <div class="container pb-5">
             <div class="text-center mb-5 portfolio-header">
                 <h2>Портфолио</h2>
@@ -49,7 +49,7 @@
                 @foreach($portfolioCategories as $index => $category)
                     @if ($category->is_visible)
                         <div class="col-md-6" data-aos="fade-up" {!! $index % 2 != 0 ? 'data-aos-delay="100"' : '' !!}>
-                            <a href="{{ url($category->slug) }}" class="text-decoration-none">
+                            <a href="{{ url($category->slug) }}#portfolio" class="text-decoration-none">
                                 <div class="portfolio-item falling-item">
                                     <x-picture :src="\App\Support\Images::url($category->cover_image) ?? '/css/img/default-placeholder.jpg'" class="portfolio-img"
                                         alt="{{ $category->name_bg }}" />
