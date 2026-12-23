@@ -6,9 +6,31 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ \App\Support\Assets::versioned('css/booking.css') }}">
+    @if(request()->boolean('sheet'))
+        <style>
+            body { padding-top:0!important }
+            body > nav, body > footer, .booking-hero, .breadcrumb, #promo-popup-overlay, #cookieConsentBanner { display:none!important }
+            #main-content > .py-5 { padding-top:12px!important }
+        </style>
+    @endif
 @endpush
 
 @section('content')
+    @php
+        $bookingServices = [
+            'weddings' => 'Сватба',
+            'proms' => 'Абитуриентски Бал',
+            'baptism' => 'Свето Кръщене',
+            'graduation' => 'Предбална фотосесия',
+            'commercial' => 'Реклама и Бизнес',
+            'events' => 'Събитийна фотография',
+            'architectural' => 'Архитектурна фотография',
+            'portrait' => 'Портретна фотография',
+            'sendoff' => 'Изпращане',
+        ];
+        $selectedService = old('service_type', $bookingServices[request()->string('service')->toString()] ?? '');
+    @endphp
+    @unless(request()->boolean('sheet'))
     <!-- HERO -->
     <section class="booking-hero">
         <div class="hero-overlay"></div>
@@ -19,6 +41,7 @@
     </section>
     @include('partials.breadcrumbs')
 
+    @endunless
     <!-- CALENDAR -->
     <section class="py-5 px-1">
         <div class="container">
@@ -61,7 +84,7 @@
 
                     <!-- Booking Form (hidden until date selected, or shown again if a previous submit had errors) -->
                     <div class="booking-form-wrapper" id="bookingFormWrapper"
-                        style="{{ $errors->any() ? '' : 'display:none' }}" data-aos="fade-up">
+                        style="{{ $errors->any() ? '' : 'display:none' }}" @unless(request()->boolean('sheet')) data-aos="fade-up" @endunless>
                         <h3 class="text-center mb-4">Заявка за резервация</h3>
 
                         @if($errors->any() && (!old('event_date') || !old('start_time') || !old('end_time')))
@@ -95,23 +118,21 @@
                                 <label for="service_type" class="form-label">Тип услуга *</label>
                                 <select name="service_type" id="service_type" class="form-select" required>
                                     <option value="">-- Изберете --</option>
-                                    <option value="Сватба">Сватба</option>
-                                    <option value="Абитуриентски Бал">Абитуриентски Бал</option>
-                                    <option value="Свето Кръщене">Свето Кръщене</option>
-                                    <option value="Изпращане">Изпращане</option>
-                                    <option value="Реклама и Бизнес">Реклама и Бизнес</option>
+                                    @foreach($bookingServices as $serviceName)
+                                        <option value="{{ $serviceName }}" @selected($selectedService === $serviceName)>{{ $serviceName }}</option>
+                                    @endforeach
                                 </select>
                             </div>
 
                             <div class="row">
                                 <div class="col-md-6 mb-3">
                                     <label for="name" class="form-label">Вашето име *</label>
-                                    <input type="text" name="name" id="name" class="form-control" required
+                                    <input type="text" name="name" id="name" autocomplete="name" class="form-control" required
                                         value="{{ old('name') }}">
                                 </div>
                                 <div class="col-md-6 mb-3">
                                     <label for="phone" class="form-label">Телефон *</label>
-                                    <input type="tel" name="phone" id="phone" class="form-control" required
+                                    <input type="tel" name="phone" id="phone" autocomplete="tel" class="form-control" required
                                         value="{{ old('phone') }}">
                                 </div>
                             </div>
@@ -144,7 +165,7 @@
                     </div>
 
                     <!-- Info -->
-                    <div class="booking-info text-center mt-4" data-aos="fade-up">
+                    <div class="booking-info text-center mt-4" @unless(request()->boolean('sheet')) data-aos="fade-up" @endunless>
                         <p class="text-muted">
                             <i class="fas fa-info-circle"></i>
                             Резервациите подлежат на потвърждение от нашия екип. Ще се свържем с вас в рамките на 24 часа.
@@ -158,13 +179,4 @@
 
 @push('scripts')
     <script src="{{ \App\Support\Assets::versioned('js/booking-calendar.js') }}" defer></script>
-    @if(request('service'))
-        <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                var map = { weddings: 'Сватба', proms: 'Абитуриентски Бал', baptism: 'Свето Кръщене', graduation: 'Изпращане', commercial: 'Реклама и Бизнес' };
-                var val = map['{{ request("service") }}'];
-                if (val) document.getElementById('service_type').value = val;
-            });
-        </script>
-    @endif
 @endpush
