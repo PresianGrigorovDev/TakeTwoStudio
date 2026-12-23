@@ -26,6 +26,20 @@ class AdminPanelProvider extends PanelProvider
 {
     public function boot(): void
     {
+        $this->app->bind(\Filament\Notifications\Auth\ResetPassword::class,
+            fn ($app, $params) => (new \Filament\Notifications\Auth\ResetPassword($params['token']))->onConnection('sync')
+        );
+        Filament::serving(function () {
+            foreach (['pages/auth/login', 'pages/auth/edit-profile'] as $group) {
+                app('translator')->load('filament-panels', $group, app()->getLocale());
+            }
+            app('translator')->addLines([
+                'pages/auth/login.actions.request_password_reset.label' => 'Забравена парола?',
+                'pages/auth/edit-profile.heading' => 'Настройки на профила',
+                'pages/auth/edit-profile.title' => 'Настройки на профила',
+            ], app()->getLocale(), 'filament-panels');
+        });
+
         // Услуги → one entry per service from the database (needs a request, so not in panel()).
         Filament::serving(function () {
             Filament::getCurrentPanel()?->navigationItems(ServiceHub::navigationItems());
@@ -39,6 +53,12 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->passwordReset(\App\Filament\Auth\RequestReset::class)
+            ->profile(\App\Filament\Auth\Profile::class)
+            ->userMenuItems([
+                'profile' => \Filament\Navigation\MenuItem::make()
+                    ->label(fn () => Filament::auth()->user()?->name.' - Настройки на профила'),
+            ])
             ->databaseTransactions()
             ->brandName('Take Two Studio 1603')
             ->sidebarFullyCollapsibleOnDesktop()
