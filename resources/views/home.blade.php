@@ -37,6 +37,38 @@
         </div>
     </header>
 
+    <section id="portfolio" class="pt-4 pb-5">
+        <div class="container pb-5">
+            <div class="text-center mb-5 portfolio-header">
+                <h2>Портфолио</h2>
+                <div class="section-divider"></div>
+                <p>Разгледайте избрани моменти от нашите проекти.</p>
+            </div>
+
+            <div class="row g-4 justify-content-center">
+                @foreach($portfolioCategories as $index => $category)
+                    @if ($category->is_visible)
+                        <div class="col-md-6" data-aos="fade-up" {!! $index % 2 != 0 ? 'data-aos-delay="100"' : '' !!}>
+                            <a href="{{ url($category->slug) }}" class="text-decoration-none">
+                                <div class="portfolio-item falling-item">
+                                    <x-picture :src="\App\Support\Images::url($category->cover_image) ?? '/css/img/default-placeholder.jpg'" class="portfolio-img"
+                                        alt="{{ $category->name_bg }}" />
+                                    <div class="portfolio-overlay">
+                                        <div class="portfolio-info">
+                                            <h3 class="portfolio-title">{{ $category->name_bg }}</h3>
+                                            <p class="portfolio-subtitle">{{ $category->subtitle_bg }}</p>
+                                        </div>
+                                        <div class="view-more-btn">Виж Още</div>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+    </section>
+
     <section id="about" class="py-5">
         <div class="container py-5">
             <div class="row align-items-center g-5 mb-5" data-aos="fade-up">
@@ -70,6 +102,31 @@
                         <p class="role-text">{{ $member->role_bg }}</p>
                         <small class="text-muted d-block mt-2" style="font-size: 0.75rem;"><i
                                 class="fas fa-plus-circle me-1"></i> Прочети повече</small>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </section>
+
+    <section id="services" class="py-5" aria-label="Фотографски услуги във Варна">
+        <div class="container py-5">
+            <div class="text-center mb-5">
+                <h2>Нашите Услуги</h2>
+                <div class="section-divider"></div>
+                <p class="text-muted">Професионална фотография и видеозаснемане за всеки повод - сватби, балове, събития,
+                    портрети и още</p>
+            </div>
+
+            <div class="row g-4 services-mobile-slider">
+                @foreach($services as $index => $service)
+                    <div class="col-md-4 col-sm-6 service-card-col" data-aos="fade-up" {!! $index % 3 == 1 ? 'data-aos-delay="100"' : ($index % 3 == 2 ? 'data-aos-delay="200"' : '') !!}>
+                        <a href="{{ url($service->slug) }}" class="text-decoration-none text-dark h-100 d-block">
+                            <div class="service-card bg-white {{ $service->slug }} falling-item h-100">
+                                <i class="{{ $service->icon_class ?? 'fas fa-star' }} service-icon"></i>
+                                <h3 class="fw-bold h5">{{ $service->name_bg }}</h3>
+                                <p class="small text-muted mb-0">{{ $service->description_bg }}</p>
+                            </div>
+                        </a>
                     </div>
                 @endforeach
             </div>
@@ -112,38 +169,6 @@
         </div>
     </section>
 
-    <section id="portfolio" class="pb-5">
-        <div class="container pb-5">
-            <div class="text-center mb-5 portfolio-header">
-                <h2>Портфолио</h2>
-                <div class="section-divider"></div>
-                <p>Разгледайте избрани моменти от нашите проекти.</p>
-            </div>
-
-            <div class="row g-4 justify-content-center">
-                @foreach($portfolioCategories as $index => $category)
-                    @if ($category->is_visible)
-                        <div class="col-md-6" data-aos="fade-up" {!! $index % 2 != 0 ? 'data-aos-delay="100"' : '' !!}>
-                            <a href="{{ url($category->slug) }}" class="text-decoration-none">
-                                <div class="portfolio-item falling-item">
-                                    <x-picture :src="\App\Support\Images::url($category->cover_image) ?? '/css/img/default-placeholder.jpg'" class="portfolio-img"
-                                        alt="{{ $category->name_bg }}" />
-                                    <div class="portfolio-overlay">
-                                        <div class="portfolio-info">
-                                            <h3 class="portfolio-title">{{ $category->name_bg }}</h3>
-                                            <p class="portfolio-subtitle">{{ $category->subtitle_bg }}</p>
-                                        </div>
-                                        <div class="view-more-btn">Виж Още</div>
-                                    </div>
-                                </div>
-                            </a>
-                        </div>
-                    @endif
-                @endforeach
-            </div>
-        </div>
-    </section>
-
     <section id="testimonials" class="py-5 px-1 bg-light">
         <div class="container text-center">
             <h2 class="mb-3">Какво казват клиентите</h2>
@@ -161,31 +186,6 @@
                             <p>"{{ $testimonial->content_bg }}"</p>
                             <div class="mt-3 fw-bold h6">- {{ $testimonial->client_name_bg ?? $testimonial->client_name }}</div>
                         </div>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    </section>
-
-    <section id="services" class="py-5" aria-label="Фотографски услуги във Варна">
-        <div class="container py-5">
-            <div class="text-center mb-5">
-                <h2>Нашите Услуги</h2>
-                <div class="section-divider"></div>
-                <p class="text-muted">Професионална фотография и видеозаснемане за всеки повод - сватби, балове, събития,
-                    портрети и още</p>
-            </div>
-
-            <div class="row g-4 services-mobile-slider">
-                @foreach($services as $index => $service)
-                    <div class="col-md-4 col-sm-6 service-card-col" data-aos="fade-up" {!! $index % 3 == 1 ? 'data-aos-delay="100"' : ($index % 3 == 2 ? 'data-aos-delay="200"' : '') !!}>
-                        <a href="{{ url($service->slug) }}" class="text-decoration-none text-dark h-100 d-block">
-                            <div class="service-card bg-white {{ $service->slug }} falling-item h-100">
-                                <i class="{{ $service->icon_class ?? 'fas fa-star' }} service-icon"></i>
-                                <h3 class="fw-bold h5">{{ $service->name_bg }}</h3>
-                                <p class="small text-muted mb-0">{{ $service->description_bg }}</p>
-                            </div>
-                        </a>
                     </div>
                 @endforeach
             </div>
