@@ -7,6 +7,34 @@
         $trend = array_reverse(array_slice($history, 0, 14));
     @endphp
     <x-filament::section>
+        <x-slot name="heading">Google Search Console · taketwostudio1603.com</x-slot>
+        @if (isset($gsc['warning']))
+            <p role="status">{{ $gsc['warning'] }}</p>
+        @endif
+        @if (isset($gsc['at']))
+            <p>{{ $gsc['startDate'] }} - {{ $gsc['endDate'] }} · последно обновяване {{ $stamp($gsc['at']) }}</p>
+            <p class="text-sm">Уеб търсене · основен сайт и www без /ardes/ · обобщение по страници</p>
+            @forelse ($gsc['total'] as $row)
+                <p class="font-semibold">{{ $row['clicks'] }} клика · {{ $row['impressions'] }} импресии · CTR {{ round(100*$row['ctr'], 2) }}% · средна позиция {{ round($row['position'], 1) }}</p>
+            @empty
+                <p>Няма данни за периода.</p>
+            @endforelse
+            @foreach (['query'=>'Заявки','page'=>'Страници'] as $group=>$label)
+                <details class="mt-3 overflow-x-auto">
+                    <summary class="cursor-pointer">{{ $label }} · топ 10 по кликове</summary>
+                    <table class="w-full text-left text-sm">
+                        <thead><tr><th>{{ $label }}</th><th>Кликове</th><th>Импресии</th><th>CTR</th><th>Позиция</th></tr></thead>
+                        <tbody>
+                            @foreach ($gsc[$group] as $row)
+                                <tr><td class="break-all">{{ $row['keys'][0] }}</td><td>{{ $row['clicks'] }}</td><td>{{ $row['impressions'] }}</td><td>{{ round(100*$row['ctr'],2) }}%</td><td>{{ round($row['position'],1) }}</td></tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </details>
+            @endforeach
+        @endif
+    </x-filament::section>
+    <x-filament::section>
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <strong>Тестова среда · {{ request()->getHost() }}</strong>

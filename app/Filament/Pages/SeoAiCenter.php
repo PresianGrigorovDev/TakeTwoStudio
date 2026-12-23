@@ -48,12 +48,13 @@ class SeoAiCenter extends Page
 
     protected function getViewData(): array
     {
+        $gsc = \App\Support\Seo\SearchConsole::report();
         try {
             $history = $this->audit()->history();
         } catch (\Throwable $e) {
             report($e);
-            return ['history' => [], 'failed' => true];
+            return ['gsc' => $gsc, 'history' => [], 'failed' => true];
         }
-        return ['history' => $history, 'failed' => false];
+        return ['gsc' => $gsc, 'history' => $history, 'failed' => false];
     }
 }
