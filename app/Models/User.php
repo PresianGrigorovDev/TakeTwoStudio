@@ -11,7 +11,7 @@ use Filament\Panel;
 
 
 
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, \Filament\Models\Contracts\HasAvatar
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
@@ -39,6 +39,17 @@ class User extends Authenticatable implements FilamentUser
     /**
      * Determine if the user is an administrator.
      */
+    public function avatarPath(): string
+    {
+        return storage_path('app/private/profile-images/'.(int) $this->getKey().'.jpg');
+    }
+
+    public function getFilamentAvatarUrl(): ?string
+    {
+        $path = $this->avatarPath();
+        return is_readable($path) ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents($path)) : null;
+    }
+
     public function isAdmin(): bool
     {
         return (bool) $this->is_admin;
