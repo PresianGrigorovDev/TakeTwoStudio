@@ -5,7 +5,20 @@
         $warnings = fn ($rows) => count(array_filter($rows, fn ($r) => !empty($r['issues'])));
         $stamp = fn ($ts) => (new DateTimeImmutable('@'.$ts))->setTimezone(new DateTimeZone('Europe/Sofia'))->format('d.m.Y H:i');
         $trend = array_reverse(array_slice($history, 0, 14));
+        $weeklyFile = storage_path('app/private/seo-live/weekly.json');
+        $weekly = request()->getHost() === 'taketwostudio1603.com' && is_readable($weeklyFile)
+            ? json_decode(file_get_contents($weeklyFile), true) : null;
     @endphp
+    @if ($weekly)
+        <x-filament::section heading="Седмичен отчет">
+            <p>{{ $stamp($weekly['time']) }} ч. · {{ count($weekly['codes']) }} адреса · {{ count($weekly['issues']) }} за преглед</p>
+            @foreach ($weekly['issues'] as $url => $notes)
+                <details><summary>{{ $weekly['codes'][$url] }} · {{ rawurldecode($url) }}</summary>
+                    @foreach ($notes as $note)<p>{{ $note }}</p>@endforeach
+                </details>
+            @endforeach
+        </x-filament::section>
+    @endif
     <x-filament::section>
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>

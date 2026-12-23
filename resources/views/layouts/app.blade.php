@@ -6,10 +6,20 @@
 
     <meta name="google-site-verification" content="fmGR5uGwOviE4zl38-ww4bLzdYg-U2ZmSTbybxgHhaU" />
     
-    <title>@yield('title', 'Сватбен фотограф и Видеозаснемане Варна | Балове и Кръщенета | Take Two Studio 1603')</title>
-    
-    <meta name="title" content="@yield('meta_title', 'Сватбен фотограф и Видеозаснемане Варна | Балове и Кръщенета | Take Two Studio 1603')">
-    <meta name="description" content="@yield('meta_description', 'Търсите сватбен фотограф във Варна? Take Two Studio 1603 предлага професионално фото и видеозаснемане за сватби, абитуриентски балове и кръщенета в цялата страна. 4K качество и дрон услуги.')">
+    @php
+        $copy = \App\Support\Seo\PageCopy::forPath(request()->getPathInfo());
+        $seoValue = static function ($key, $fallback) use ($__env) {
+            $value = $__env->yieldContent($key);
+            return trim(strip_tags($value)) !== '' ? $value : $fallback;
+        };
+        $pageTitle = $seoValue('title', e($copy['title'] ?? 'Сватбен фотограф и Видеозаснемане Варна | Балове и Кръщенета | Take Two Studio 1603'));
+        $pageDescription = $seoValue('meta_description', e($copy['meta_description'] ?? 'Търсите сватбен фотограф във Варна? Take Two Studio 1603 предлага професионално фото и видеозаснемане за сватби, абитуриентски балове и кръщенета в цялата страна. 4K качество и дрон услуги.'));
+        $socialTitle = $seoValue('og_title', $pageTitle);
+        $socialDescription = $seoValue('og_description', $pageDescription);
+    @endphp
+    <title>{!! $pageTitle !!}</title>
+    <meta name="title" content="{!! $seoValue('meta_title', $pageTitle) !!}">
+    <meta name="description" content="{!! $pageDescription !!}">
     <meta name="keywords" content="@yield('meta_keywords', 'сватбен фотограф варна, видеозаснемане сватба, фотограф за бал, заснемане на кръщене, професионална фотосесия варна, дрон услуги, Take Two Studio 1603')">
     <meta name="author" content="Take Two Studio 1603">
     @if (request()->getHost() === 'lara.taketwostudio1603.com')
@@ -31,15 +41,15 @@
 
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ $canonicalUrl }}">
-    <meta property="og:title" content="@yield('og_title', 'Сватбен фотограф и Видеозаснемане Варна | Take Two Studio 1603')">
-    <meta property="og:description" content="@yield('og_description', 'Запазете вашите спомени с нас! Професионално заснемане на сватби, балове и кръщенета във Варна и цяла България. Вижте портфолиото ни.')">
+    <meta property="og:title" content="{!! $socialTitle !!}">
+    <meta property="og:description" content="{!! $socialDescription !!}">
     <meta property="og:image" content="@yield('og_image', asset('css/img/social-share-cover.jpg'))">
     <meta property="og:locale" content="bg_BG">
     <meta property="og:site_name" content="Take Two Studio 1603">
 
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="@yield('og_title', 'Сватбен фотограф и Видеозаснемане Варна | Take Two Studio 1603')">
-    <meta name="twitter:description" content="@yield('og_description', 'Запазете вашите спомени с нас! Професионално заснемане на сватби, балове и кръщенета във Варна и цяла България.')">
+    <meta name="twitter:title" content="{!! $socialTitle !!}">
+    <meta name="twitter:description" content="{!! $socialDescription !!}">
     <meta name="twitter:image" content="@yield('og_image', asset('css/img/social-share-cover.jpg'))">
 
     <meta name="geo.region" content="BG-03">
