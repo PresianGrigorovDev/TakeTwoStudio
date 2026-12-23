@@ -26,3 +26,5 @@ verify(count(StageAudit::inspect('/', 200, 'X-Robots-Tag: noindex', $live, Stage
 verify(count(StageAudit::inspect('/', 200, '', $html, StageAudit::LIVE)['issues']) === 1);
 verify(count(StageAudit::inspect('/robots.txt', 200, '', "User-agent: *\nDisallow: /", StageAudit::LIVE)['issues']) === 1);
 echo "OK\n";
+$base = 'https://'.StageAudit::site();
+verify(StageAudit::mappedPaths("<urlset><loc>$base/blog/article</loc><loc>$base/ardes/</loc><loc>https://example.org/blog/test</loc><loc>$base/blog/%2E%2E</loc><loc>$base/admin</loc></urlset>") === ['/blog/article']);

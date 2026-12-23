@@ -44,7 +44,7 @@ final class StageAudit
         return $history;
     }
 
-    public function run(bool $daily = false): bool
+    public function run(bool $daily = false, bool $extended = false): bool
     {
         $lock = fopen($this->dir.'/audit.lock', 'c');
         if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
@@ -57,7 +57,7 @@ final class StageAudit
             }
             $items = [];
             $seen = [];
-            foreach ($this->responses() as $path => $row) {
+            foreach ($this->responses($extended) as $path => $row) {
                 foreach (['title' => 'заглавие', 'description' => 'описание'] as $field => $label) {
                     if (empty($row[$field])) continue;
                     $value = $row[$field];
@@ -79,9 +79,30 @@ final class StageAudit
     }
 
     // Two simultaneous requests keep the audit light on shared hosting.
-    private function responses(): \Generator
+    public static function mappedPaths(string $body): array
     {
-        foreach (array_chunk(self::PATHS, 2) as $paths) {
+        $map = new DOMDocument();
+        if (!@$map->loadXML($body, LIBXML_NONET)) return [];
+        $out = [];
+        foreach ($map->getElementsByTagName('loc') as $loc) {
+            $url = trim($loc->textContent);
+            $base = 'https://'.self::site();
+            if (!str_starts_with($url, $base.'/')) continue;
+            $path = rawurldecode(substr($url, strlen($base)));
+            if (!preg_match('~^/(?:booking|svatbi/[\\p{L}\\p{N}_-]+|blog/(?:category/)?[\\p{L}\\p{N}_-]+)$~uD', $path)) continue;
+            $out[] = implode('/',array_map('rawurlencode',explode('/',$path)));
+        }
+        return array_unique($out);
+    }
+
+    private function responses(bool $extended): \Generator
+    {
+        $queue = self::PATHS;
+        $maps = ['/sitemap-pages.xml','/sitemap-blog.xml'];
+        if ($extended) $queue = array_merge($maps, $queue, ['/sitemap-images.xml']);
+        $extra = [];
+        while ($queue) {
+            $paths = array_splice($queue, 0, 2);
             $multi = curl_multi_init();
             $handles = [];
             foreach ($paths as $path) {
@@ -108,6 +129,11 @@ final class StageAudit
                     $response = (string) curl_exec($ch);
                     $size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
                     $code = curl_errno($ch) ? 0 : curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+                }
+                if ($extended && $code === 200 && in_array($path, $maps, true)) {
+                    $new = array_diff(self::mappedPaths(substr($response, $size)), $extra);
+                    $extra = array_merge($extra, $new);
+                    array_push($queue, ...$new);
                 }
                 yield $path => self::inspect($path, $code, substr($response, 0, $size), substr($response, $size), self::site());
             }
@@ -147,7 +173,7 @@ final class StageAudit
                 if ($site === self::LIVE && $deny && $bot === 'Googlebot') $issues[] = 'Провери забраната за Googlebot.';
                 $out['bots'][$bot] = $deny ? 'Забрана за /' : 'Без обща забрана';
             }
-        } elseif ($path === '/sitemap.xml') {
+        } elseif (str_ends_with($path, '.xml')) {
             $xml = new DOMDocument();
             if (!@$xml->loadXML($body, LIBXML_NONET) || !in_array($xml->documentElement->localName, ['sitemapindex','urlset'])
                 || !$xml->getElementsByTagName('loc')->length) $issues[] = 'Провери XML структурата и адресите в картата.';
